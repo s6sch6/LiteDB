@@ -1,0 +1,142 @@
+graph TB
+    subgraph CLIENT["🟦 Client Layer (Public API)"]
+        LD["LiteDatabase\n(ILiteDatabase)"]
+        LC["LiteCollection&lt;T&gt;\n(ILiteCollection&lt;T&gt;)"]
+        LR["LiteRepository&lt;T&gt;\n(ILiteRepository&lt;T&gt;)"]
+        LS["LiteStorage&lt;TFileId&gt;\n(GridFS-like file storage)"]
+        LQ["LiteQueryable&lt;T&gt;\n(LINQ query builder)"]
+        LD --> LC
+        LD --> LR
+        LD --> LS
+        LC --> LQ
+    end
+
+    subgraph MAPPER["🟨 Mapper Layer"]
+        BM["BsonMapper\n(POCO ↔ BSON)"]
+        EM["EntityMapper\n(Metadata cache)"]
+        LV["LinqExpressionVisitor\n(LINQ → BsonExpression)"]
+        BM --> EM
+        BM --> LV
+    end
+
+    subgraph SQL["🟧 SQL Parser"]
+        SP["SqlParser\n(SQL → Query AST)"]
+        SC["Command Parsers\nInsert / Select / Update\nDelete / Create / Drop\nBegin / Commit / Rollback"]
+        SP --> SC
+    end
+
+    subgraph DOCUMENT["🟩 Document Layer (BSON)"]
+        BV["BsonValue\n(all scalar types)"]
+        BD["BsonDocument\n(Dict&lt;string, BsonValue&gt;)"]
+        BA["BsonArray\n(List&lt;BsonValue&gt;)"]
+        OID["ObjectId\n(12-byte unique ID)"]
+        BV --> BD
+        BV --> BA
+        BV --> OID
+    end
+
+    subgraph EXPR["🟩 Expression Engine"]
+        BE["BsonExpression\n(AST root)"]
+        EP["BsonExpressionParser\n(Tokenizer → AST)"]
+        EM2["Expression Methods\n(String / Math / Date\nAggregate / Type conv.)"]
+        BE --> EP
+        BE --> EM2
+    end
+
+    subgraph ENGINE["🟥 Engine Layer (ILiteEngine)"]
+        LE["LiteEngine\n(Orchestrator)"]
+
+        subgraph OPS["Core Operations"]
+            INS["Insert"]
+            UPD["Update / Upsert"]
+            DEL["Delete"]
+            IDX["Index Mgmt"]
+            TXN["Transaction\n(Begin/Commit/Rollback)"]
+            COL["Collection Mgmt"]
+            REB["Rebuild / Recovery"]
+        end
+
+        subgraph QUERY["Query Engine"]
+            QE["QueryExecutor"]
+            QO["QueryOptimization\n(index cost analysis)"]
+            IQ["Index Queries\nAll / Equals / Range\nIn / Like / Scan"]
+            QP["Query Pipeline\n(GroupBy / Sort / Limit)"]
+            QE --> QO
+            QO --> IQ
+            QE --> QP
+        end
+
+        subgraph TXN_MGR["Transaction & Concurrency"]
+            LS2["LockService\n(R/W locks per collection)"]
+            TM["TransactionMonitor\n(MVCC snapshots)"]
+            WAL["WalIndexService\n(Write-Ahead Log)"]
+            SS["Snapshot\n(Isolation)"]
+            LS2 --> TM
+            TM --> SS
+            TM --> WAL
+        end
+
+        subgraph STORAGE["Storage & Disk"]
+            DS["DiskService\n(page I/O)"]
+            MC["MemoryCache\n(buffer pool)"]
+            SF["StreamFactory\n(File / Memory / AES)"]
+            SP2["StreamPool\n(concurrent access)"]
+            DS --> MC
+            DS --> SF
+            SF --> SP2
+        end
+
+        subgraph PAGES["Page Management"]
+            HP["HeaderPage\n(DB metadata)"]
+            CP["CollectionPage\n(collection info)"]
+            DP["DataPage\n(document records)"]
+            IP["IndexPage\n(B-tree nodes)"]
+        end
+
+        subgraph SYSCOL["System Collections ($)"]
+            SC2["$cols  $indexes  $database\n$file  $dump  $transactions\n$sequences  $page_list"]
+        end
+
+        LE --> OPS
+        LE --> QUERY
+        LE --> TXN_MGR
+        LE --> STORAGE
+        STORAGE --> PAGES
+        LE --> SYSCOL
+    end
+
+    subgraph UTILS["⚙️ Utilities"]
+        CONST["Constants\n(PAGE_SIZE, keywords)"]
+        COLL["Collation\n(culture-aware sort)"]
+        EXC["LiteException\n(error hierarchy)"]
+        TOK["Tokenizer\n(SQL lexer)"]
+        POOL["Object Pool\n(allocation perf.)"]
+        CRYPT["AesStream\n(encryption)"]
+    end
+
+    %% Inter-layer connections
+    CLIENT --> MAPPER
+    CLIENT --> SQL
+    CLIENT --> ENGINE
+    MAPPER --> DOCUMENT
+    MAPPER --> EXPR
+    SQL --> ENGINE
+    EXPR --> DOCUMENT
+    ENGINE --> DOCUMENT
+    ENGINE --> UTILS
+    CLIENT --> UTILS
+
+    %% Styling
+    classDef clientStyle fill:#2563eb,color:#fff,stroke:#1d4ed8
+    classDef mapperStyle fill:#d97706,color:#fff,stroke:#b45309
+    classDef sqlStyle fill:#ea580c,color:#fff,stroke:#c2410c
+    classDef docStyle fill:#16a34a,color:#fff,stroke:#15803d
+    classDef engineStyle fill:#dc2626,color:#fff,stroke:#b91c1c
+    classDef utilStyle fill:#6b7280,color:#fff,stroke:#4b5563
+
+    class LD,LC,LR,LS,LQ clientStyle
+    class BM,EM,LV mapperStyle
+    class SP,SC sqlStyle
+    class BV,BD,BA,OID,BE,EP,EM2 docStyle
+    class LE,INS,UPD,DEL,IDX,TXN,COL,REB,QE,QO,IQ,QP,LS2,TM,WAL,SS,DS,MC,SF,SP2,HP,CP,DP,IP,SC2 engineStyle
+    class CONST,COLL,EXC,TOK,POOL,CRYPT utilStyle
